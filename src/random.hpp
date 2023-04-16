@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdlib>
+#include "v4.hpp"
 
-double random_double(double min, double max) {
+float random_float(float min, float max) {
 	return min + (max-min)*drand48();
 }

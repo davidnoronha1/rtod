@@ -4,19 +4,21 @@
 #include <memory>
 #include <vector>
 
+
 struct material;
 struct hit_record {
 	v4 pt;
 	v4 normal;
-	double t;
+	float t;
 	bool front_face;
-	std::shared_ptr<material> material;
+	material* mat_ptr;
 
 	void set_face_normal(const ray &r, const v4 &o_normal);
 };
 
 struct hittable {
-	virtual bool hit(const ray &r, double t_min, double t_max, hit_record &) const = 0;
+	virtual bool hit(const ray r, const float t_min, const float t_max, hit_record&) const noexcept = 0;
+	virtual ~hittable() {};
 };
 
-bool hitlist_hit(const std::vector<std::shared_ptr<hittable>> &, const ray&,double,double,hit_record&);
+bool hitlist_hit(size_t,hittable**, const ray&, float,float,hit_record&);

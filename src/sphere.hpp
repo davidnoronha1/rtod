@@ -1,11 +1,13 @@
 #pragma once
 #include "hittable.hpp"
+#include "mat.hpp"
 
 class sphere : public hittable {
 	v4 center;
-	double radius;
-	std::shared_ptr<material> material;
+	float radius;
+	material* mat_ptr;
 	public:
-		sphere(const v4 &c, double r, std::shared_ptr<struct material> _m) : center(c), radius(r), material(_m) {};
-		virtual bool hit(const ray &r, double t_min, double t_max, hit_record &rec) const override;
+		~sphere() { delete mat_ptr; };
+		sphere(const v4 &c, float r, material* _m) : center(c), radius(r), mat_ptr(_m) {};
+		virtual bool hit(const ray r, const float t_min, const float t_max, hit_record &) const noexcept override;
 };

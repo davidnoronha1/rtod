@@ -2,29 +2,34 @@
 #include "ray.hpp"
 #include <cmath>
 
-bool sphere::hit(const ray &r, double t_min, double t_max, hit_record &rec) const {
+
+bool sphere::hit(const ray r, const float t_min, const float t_max, hit_record &rec) const noexcept {
 	const v4 oc = r.origin - center;
-	const auto a = v4_dot(r.direction, r.direction);
-	const auto b = 2.0 * v4_dot(oc, r.direction);
-	const auto c = v4_dot(oc, oc) - radius*radius;
-	const auto discriminant = b*b - 4*a*c;
+	const float a = v4_dot_macro(r.direction, r.direction);
+	const float half_b = v4_dot_macro(oc, r.direction);
+	const float c = v4_dot_macro(oc, oc) - radius*radius;
+	const float discriminant = half_b*half_b - a*c;
 
 	if (discriminant < 0)
 		return false;
-	const auto sqrtD = std::sqrt(discriminant);
+	
+	// discriminant always positive
+	const float sqrtD = sqrtf(discriminant);
 
-	auto root = (-b - sqrtD) / (2.0 * a);
+	float root = (-half_b - sqrtD) / (a);
 	if (root < t_min || root > t_max) {
-		root =  (-b + sqrtD) / (2.0 * a);
+		root =  (-half_b + sqrtD) / (a);
 		if (root < t_min || root > t_max)
 			return false;
 	}
 
 	rec.t = root;
-	rec.pt = r.at(rec.t);
-	const v4 o_normal = (rec.pt - center) / radius;
-	rec.set_face_normal(r, o_normal);
-	rec.material = material;
+	rec.pt = r.origin + root*r.direction;
+	const   v4 o_normal = (rec.pt - center) / radius;
+	const bool ff       = v4_dot_macro(r.direction, o_normal) < 0;
+	rec.front_face = ff;
+	rec.normal = ff ? o_normal : -o_normal;
+	rec.mat_ptr = mat_ptr;
 
 	return true;
 }

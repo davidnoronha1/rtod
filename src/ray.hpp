@@ -5,7 +5,7 @@ struct ray {
 	v4 origin;
 	v4 direction;
 
-	v4 at(double t) const {
+	v4 at(float t) const {
 		return origin + t*direction;
 	}
 };

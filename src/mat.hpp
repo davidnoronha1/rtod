@@ -6,6 +6,7 @@
 struct material {
   virtual bool scatter(const ray &, const hit_record &rec, v4 &attenuation,
                        ray &scattered) const = 0;
+  virtual ~material() {};
 };
 
 struct lambertian : public material {
@@ -27,8 +28,8 @@ struct lambertian : public material {
 
 struct metal : public material {
   v4 albedo;
-  double fuzz;
-  metal(const v4 &a, double f) : albedo(a), fuzz(f < 1 ? f : 1) {}
+  float fuzz;
+  metal(const v4 &a, float f) : albedo(a), fuzz(f < 1 ? f : 1) {}
 
   virtual bool scatter(const ray &r_in, const hit_record &rec, v4 &attenuation,
                        ray &scattered) const override {
@@ -40,17 +41,17 @@ struct metal : public material {
 };
 
 struct dielectric : public material {
-  double ir;
-  dielectric(double i) : ir(i) {}
+  float ir;
+  dielectric(float i) : ir(i) {}
 
   virtual bool scatter(const ray &r_in, const hit_record &rec,
                        v4 &attenuation, ray &scattered) const override {
     attenuation = (v4){ 1.0, 1.0, 1.0 };
-    double refraction_ratio = rec.front_face ? (1.0 / ir) : ir;
+    float refraction_ratio = rec.front_face ? (1.0 / ir) : ir;
 
     v4 unit_direction = v4_unit(r_in.direction);
-	double cos_theta = fmin(v4_dot(-unit_direction, rec.normal), 1.0);
-	double sin_theta = sqrt(1.0 - cos_theta*cos_theta);
+	float cos_theta = fmin(v4_dot(-unit_direction, rec.normal), 1.0);
+	float sin_theta = sqrt(1.0 - cos_theta*cos_theta);
 
 	bool cannot_refract = refraction_ratio * sin_theta > 1.0;
 	v4 direction;
@@ -65,7 +66,7 @@ struct dielectric : public material {
   }
 
   private:
-  static double reflectance(double cosine, double ref_index) {
+  static float reflectance(float cosine, float ref_index) {
 	  auto r0 = (1-ref_index) / (1+ref_index);
 	  r0 = r0 * r0;
 	  return r0 + (1-r0)*pow((1-cosine), 5); // TODO: ...

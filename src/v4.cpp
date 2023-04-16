@@ -1,22 +1,49 @@
 #include "v4.hpp"
-#include "random.hpp"
 #include <algorithm>
 #include <cmath>
+#include <array>
+#include <climits>
 
-double v4_magnitude_sq(const v4 &i) {
+static __attribute__((always_inline)) __m128 abs_ps(__m128 x) {
+    const __m128 sign_mask = _mm_set1_ps(-0.f); // -0.f = 1 << 31
+    return _mm_andnot_ps(sign_mask, x);
+}
+
+float random_float(const float min, const float max)  {
+    return min + (max-min)*drand48();
+}
+
+
+v4 v4_rand() {
+	return (v4){(float)drand48(),(float)drand48(),(float)drand48(),0};
+}
+
+v4 v4_rand(float min, float max) {
+	return (v4){random_float(min, max), random_float(min, max), random_float(min, max), 0 };
+}
+
+__attribute__((always_inline)) float v4_dot(const v4 a, const v4 b) {
+    return _mm_cvtss_f32(_mm_dp_ps(a, b, 0x71));
+}
+
+
+float v4_magnitude_sq(const v4 i) {
 	return v4_dot(i,i);
 }
 
-double v4_magnitude(const v4 &i) {
-	return sqrt(v4_magnitude_sq(i));
+// Clang optimizes this correctly
+float v4_magnitude(const v4 i) {
+	return _mm_cvtss_f32(_mm_sqrt_ss(_mm_dp_ps(i, i, 0x71)));
 }
 
-double v4_dot(const v4 &a, const v4 &b) {
-	const v4 t = a*b;
-	return t[0]+t[1]+t[2];
-}
+std::array<v4, 256> v4_rand_in_unit_sphere_cache;
 
 v4 v4_rand_in_unit_sphere() {
+	static unsigned char tick = 0;
+	return v4_rand_in_unit_sphere_cache[tick++];
+}
+
+static v4 v4_rand_in_unit_sphere_gen() {
 	while (true) {
 		auto p = v4_rand(-1,1);
 		if (v4_magnitude_sq(p) >= 1)
@@ -25,41 +52,66 @@ v4 v4_rand_in_unit_sphere() {
 	}
 }
 
-v4 v4_rand() {
-	return {drand48(),drand48(),drand48(),0};
+std::array<v4,         256> v4_rand_in_unit_disk_cache;
+std::array<float, SHRT_MAX> drand48_cache;
+
+v4 v4_rand_in_unit_disk() {
+	static unsigned char tick = 0;
+	return v4_rand_in_unit_disk_cache[tick++];
 }
 
-v4 v4_rand(double min, double max) {
-	return {random_double(min, max), random_double(min, max), random_double(min, max), 0 };
+static v4 v4_rand_in_unit_disk_gen() {
+	while (true) {
+		const v4 p = {random_float(-1, +1), random_float(-1, +1), 0, 0};
+		if (v4_magnitude_sq(p) >= 1)
+			continue;
+		return p;
+	}
 }
 
-v4 v4_cross(const v4 &a, const v4 &b) {
-	return {
-		a[1]*b[2] - a[2]*b[1],
-		a[2]*b[0] - a[0]*b[2],
-		a[0]*b[1] - a[1]*b[0],
-		0
-	};
+float drand48_from_cache() {
+	static unsigned char tick = 0;
+	return drand48_cache[tick++];
 }
 
-v4 v4_refract(const v4 &uv, const v4 &n, double s) {
-	auto cos_theta = std::min(v4_dot(-uv, n), 1.0);
+void v4_init_rand_cache() {
+	for (auto &v : v4_rand_in_unit_sphere_cache)
+		v = v4_rand_in_unit_sphere_gen();
+	for (auto &v : v4_rand_in_unit_disk_cache)
+		v = v4_rand_in_unit_disk_gen();
+	for (auto &v : drand48_cache)
+		v = drand48();
+}
+
+v4 v4_cross( v4 vec0, v4 vec1 ) {
+    __m128 tmp0 = _mm_shuffle_ps(vec0,vec0,_MM_SHUFFLE(3,0,2,1));
+    __m128 tmp1 = _mm_shuffle_ps(vec1,vec1,_MM_SHUFFLE(3,1,0,2));
+    __m128 tmp2 = _mm_mul_ps(tmp0,vec1);
+    __m128 tmp3 = _mm_mul_ps(tmp0,tmp1);
+    __m128 tmp4 = _mm_shuffle_ps(tmp2,tmp2,_MM_SHUFFLE(3,0,2,1));
+    return _mm_sub_ps(tmp3,tmp4);
+}
+
+// not used anywhere so not optimized
+v4 v4_refract(const v4 uv, const v4 n, float s) {
+	auto cos_theta = std::min(v4_dot(-uv, n), (float)1.0);
 	v4 r_out_perp = s * (uv + cos_theta*n);
-	v4 r_out_para = -sqrt(fabs(1.0 - v4_magnitude_sq(r_out_perp))) * n;
+	v4 r_out_para = -std::sqrt(std::abs((float)(1.0 - v4_magnitude_sq(r_out_perp)))) * n;
 	return r_out_perp + r_out_para;
 }
 
-v4 v4_reflect(const v4 &v, const v4 &n) {
-	return v - 2.0*v4_dot(v, n)*n;
+v4 v4_reflect(const v4 v, const v4 n) {
+	return v - (float)2.0*v4_dot(v, n)*n;
 }
 
-// TODO: check the comparison
-bool v4_near_zero(const v4 &in) {
-	const auto sigma = 1e-8;
-	const v4 abs_in = in > -in ? in : -in;
-	return abs_in[0] < sigma && abs_in[1] < sigma && abs_in[1] < sigma;
+bool v4_near_zero(const v4 in) {
+	const v4 t = {1e-8,1e-8,1e-8,0};
+	const v4 cmp = _mm_cmplt_ps(abs_ps(t),in);
+	return _mm_testz_si128((__m128i)cmp, (__m128i)cmp);
 }
 
-v4 v4_unit(const v4 &i) {
-	return i / v4_magnitude(i);
+v4 v4_unit(const v4 i) {
+	const v4 tmp = _mm_rsqrt_ss(_mm_dp_ps(i, i, 0x71));
+    return i * _mm_shuffle_ps(tmp, tmp, 0);
 }
+

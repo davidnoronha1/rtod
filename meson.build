@@ -14,10 +14,11 @@ srcs=[
 deps = [
   dependency('threads'),
   dependency('X11'),
-  dependency('GL')
+  dependency('GL'),
+  dependency('openmp')
   ]
 
 exe = executable('rtod', srcs, dependencies : deps,
-  install : true, cpp_args: ['-march=native'])
+  install : true, cpp_args: ['-mavx', '-fopenmp'])
 
 test('basic', exe)
