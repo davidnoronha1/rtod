@@ -85,3 +85,7 @@ src/stb_image_write.h  PNG writer (third-party, public domain / MIT)
 - The algorithms, scene and overall structure follow **Peter Shirley**'s *[Ray Tracing in One Weekend](https://raytracing.github.io/books/RayTracingInOneWeekend.html)* (with Trevor David Black and Steve Hollasch). Much of the material, camera and scene code follows the book's code closely, adapted to the SIMD vector type.
 - [TIGR](https://github.com/erkkah/tigr), originally by Richard Mitton (now maintained at erkkah/tigr), is used for the preview window (public domain / Unlicense).
 - [stb_image_write](https://github.com/nothings/stb), by Sean Barrett, is used for PNG output (public domain / MIT).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The *Ray Tracing in One Weekend* book code it follows is released by its authors under CC0. TIGR and stb_image_write keep their public-domain / MIT terms.
