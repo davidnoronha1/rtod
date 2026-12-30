@@ -21,4 +21,4 @@ deps = [
 exe = executable('rtod', srcs, dependencies : deps,
   install : true, cpp_args: ['-mavx', '-fopenmp'])
 
-test('basic', exe)
+test('render', exe, args : ['--headless', '-s', '1', '-o', 'test-render.png'], timeout : 300)

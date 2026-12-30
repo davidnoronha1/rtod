@@ -1,2 +1,7 @@
 b
 .cache
+builddir/
+build/
+/rtod
+/render.png
+*.o

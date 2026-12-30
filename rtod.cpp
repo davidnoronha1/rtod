@@ -8,6 +8,8 @@
 #include <cmath>
 #include <csignal>
 #include <cstdlib>
+#include <cstring>
+#include <string>
 #include <ctime>
 #include <immintrin.h>
 
@@ -29,7 +31,7 @@
 const float aspect_ratio = 3.0 / 2.0; // 16.0 / 9.0;
 const int image_width = 1200;
 const int image_height = static_cast<int>(image_width / aspect_ratio);
-const int samples_per_pixel = 500;
+int samples_per_pixel = 500;
 const int max_depth = 50;
 
 const v4 lookfrom = {13, 2, 3, 0};
@@ -63,14 +65,42 @@ v4 ray_color(const ray &r, int depth = max_depth) {
   return (1.0f - t) * (v4){1.0f, 1.0f, 1.0f, 0} + t * (v4){0.5f, 0.7f, 1.0f, 0};
 }
 
+static void usage(const char *argv0) {
+  std::cerr << "usage: " << argv0
+            << " [--headless] [-s samples_per_pixel] [-o output.png]\n"
+               "  --headless  render without opening a preview window\n"
+               "  -s N        samples per pixel (default 500)\n"
+               "  -o FILE     output PNG path (default render.png)\n";
+}
+
 int main(int argc, char **argv) {
+  bool headless = false;
+  const char *output = "render.png";
+  for (int i = 1; i < argc; i++) {
+    const std::string arg = argv[i];
+    if (arg == "--headless" || arg == "-n") {
+      headless = true;
+    } else if (arg == "-s" && i + 1 < argc) {
+      samples_per_pixel = std::atoi(argv[++i]);
+    } else if (arg == "-o" && i + 1 < argc) {
+      output = argv[++i];
+    } else {
+      usage(argv[0]);
+      return arg == "-h" || arg == "--help" ? 0 : 1;
+    }
+  }
+  if (samples_per_pixel < 1) {
+    usage(argv[0]);
+    return 1;
+  }
 
   srand48(time(NULL));
   v4_init_rand_cache();
-    Tigr *window = tigrWindow(image_width, image_height, "AA",
-                              image_width > 1600 ? 0 : TIGR_2X);
-  auto pixbuf =
-      new unsigned char[image_height * image_width * 4 + 128];
+  Tigr *window = nullptr;
+  if (!headless)
+    window = tigrWindow(image_width, image_height, "rtod",
+                        image_width > 1600 ? 0 : TIGR_2X);
+  auto pixbuf = new unsigned char[image_height * image_width * 4]();
   Tigr bitmap = {.w = image_width,
                  .h = image_height,
                  .cx = 0,
@@ -81,7 +111,6 @@ int main(int argc, char **argv) {
                  .handle = nullptr,
                  .blitMode = TIGR_KEEP_ALPHA};
 
-  std::atomic<int> scanlines_completed = 0;
   auto thrd = std::thread([&]() {
     std::vector<hittable *> world;
 
@@ -131,7 +160,8 @@ int main(int argc, char **argv) {
     const v4 color_hbound = {0.999, 0.999, 0.999, 0.999};
     const v4 color_lbound = {0, 0, 0, 0.999};
     const v4 gamma_correct = _mm_rsqrt_ps(
-        (v4){samples_per_pixel, samples_per_pixel, samples_per_pixel, 1});
+        (v4){(float)samples_per_pixel, (float)samples_per_pixel,
+             (float)samples_per_pixel, 1});
 
     list_length = world.size();
     list = world.data();
@@ -160,8 +190,10 @@ int main(int argc, char **argv) {
         const __m128i t1 = _mm_packus_epi32(t0, t0);
         const __m128i t2 = _mm_packus_epi16(t1, t1);
 
-        _mm_storeu_si128(
-            (__m128i *)&pixbuf[(image_height - j - 1) * image_width + i], t2);
+        // Store exactly one RGBA8 pixel (4 bytes); rows are flipped so +y is up.
+        const int rgba = _mm_cvtsi128_si32(t2);
+        std::memcpy(&pixbuf[((image_height - j - 1) * image_width + i) * 4],
+                    &rgba, sizeof(rgba));
       }
     }
 
@@ -177,15 +209,24 @@ int main(int argc, char **argv) {
     }
   });
 
-	while (!tigrClosed(window)) {
-		tigrBlit(window, &bitmap, 0, 0, 0, 0, image_width, image_height);
-		tigrUpdate(window);
-	}
+  // Live preview: keep blitting the framebuffer while the render thread fills
+  // it in. Closing the window waits for the render to finish.
+  if (window) {
+    while (!tigrClosed(window)) {
+      tigrBlit(window, &bitmap, 0, 0, 0, 0, image_width, image_height);
+      tigrUpdate(window);
+    }
+  }
 
   thrd.join();
-  stbi_write_png("render.png", image_width, image_height, 4, (void *)pixbuf,
-                 image_width * 4);
+  if (!stbi_write_png(output, image_width, image_height, 4, (void *)pixbuf,
+                      image_width * 4)) {
+    std::cerr << "failed to write " << output << std::endl;
+  } else {
+    std::cout << "Wrote " << output << std::endl;
+  }
   delete[] pixbuf;
-  tigrFree(window);
+  if (window)
+    tigrFree(window);
   return 0;
 }

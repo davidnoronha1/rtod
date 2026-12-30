@@ -39,7 +39,7 @@ float v4_magnitude(const v4 i) {
 std::array<v4, 256> v4_rand_in_unit_sphere_cache;
 
 v4 v4_rand_in_unit_sphere() {
-	static unsigned char tick = 0;
+	static thread_local unsigned char tick = 0;
 	return v4_rand_in_unit_sphere_cache[tick++];
 }
 
@@ -56,7 +56,7 @@ std::array<v4,         256> v4_rand_in_unit_disk_cache;
 std::array<float, SHRT_MAX> drand48_cache;
 
 v4 v4_rand_in_unit_disk() {
-	static unsigned char tick = 0;
+	static thread_local unsigned char tick = 0;
 	return v4_rand_in_unit_disk_cache[tick++];
 }
 
@@ -70,7 +70,7 @@ static v4 v4_rand_in_unit_disk_gen() {
 }
 
 float drand48_from_cache() {
-	static unsigned char tick = 0;
+	static thread_local unsigned char tick = 0;
 	return drand48_cache[tick++];
 }
 

@@ -1,4 +1,3 @@
-#include "BS_thread_pool.hpp"
 #include "hittable.hpp"
 #include <algorithm>
 #include <array>
